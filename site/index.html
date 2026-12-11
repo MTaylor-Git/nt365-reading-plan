@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>New Testament 365-Day Reading Plan</title>
+<meta name="theme-color" content="#1B2A3A"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"/>
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="NT365"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 /* Inline SVG icons (Tabler, MIT). No CDN, so they work offline. */
@@ -18,7 +26,7 @@
 body{font-family:Georgia,'Times New Roman',serif;background:var(--bg);color:var(--text);min-height:100vh;}
 
 /* HEADER */
-.app-header{background:var(--navy);color:#fff;padding:2.5rem 1.5rem 2rem;text-align:center;position:relative;overflow:hidden;}
+.app-header{background:var(--navy);color:#fff;padding:calc(2.5rem + env(safe-area-inset-top)) calc(1.5rem + env(safe-area-inset-right)) 2rem calc(1.5rem + env(safe-area-inset-left));text-align:center;position:relative;overflow:hidden;}
 .app-header::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(201,168,76,0.15) 0%,transparent 60%);}
 .header-inner{position:relative;z-index:1;}
 .header-icon{font-size:36px;color:var(--gold);display:block;margin:0 auto 10px;}
@@ -127,6 +135,46 @@ body{font-family:Georgia,'Times New Roman',serif;background:var(--bg);color:var(
 /* TOAST */
 @keyframes fadeInUp{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
 
+/* TODAY BANNER */
+.today-banner{margin:1.25rem 1.5rem 0;background:var(--card);border:1px solid var(--gold-mid);border-left:4px solid var(--gold);border-radius:12px;padding:14px 16px;font-family:system-ui,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,0.04);}
+.today-banner:empty{display:none;}
+.tb-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+.tb-kicker{font-size:10px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:0.14em;}
+.tb-title{font-family:Georgia,serif;font-size:17px;font-weight:700;color:var(--navy);}
+.tb-status{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5;}
+.tb-status strong{color:var(--navy);}
+.tb-status.behind strong{color:#8A4B12;}
+.tb-status.ahead strong,.tb-status.done strong{color:#3A7A3A;}
+.tb-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.tb-btn{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:7px 12px;border-radius:9px;border:1px solid var(--border);background:#fff;color:var(--navy);cursor:pointer;font-family:system-ui,sans-serif;}
+.tb-btn.primary{background:var(--navy);border-color:var(--navy);color:#fff;}
+.tb-btn.subtle{border-color:transparent;background:transparent;color:var(--muted);text-decoration:underline;padding-left:4px;padding-right:4px;}
+.day-card.today{border-color:var(--gold);box-shadow:0 0 0 2px rgba(201,168,76,0.35);}
+.today-tag{font-size:9px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;background:var(--gold);color:#fff;border-radius:99px;padding:2px 7px;margin-left:6px;vertical-align:1px;}
+
+/* PASSAGE LINKS */
+.pill-link{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-top:-4px;margin-bottom:-4px;margin-right:-6px;border-radius:7px;color:inherit;opacity:0.65;flex-shrink:0;font-size:14px;}
+.pill-link:hover{opacity:1;background:rgba(255,255,255,0.6);}
+.pill-check+.pill-link{margin-left:4px;}
+.track-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+.track-actions .track-btn{margin-left:0;}
+a.track-btn{text-decoration:none;}
+
+/* SYNC & REMINDERS PANEL */
+.panel{margin:0 1.5rem 0.75rem;background:var(--card);border:1px solid var(--border);border-radius:12px;font-family:system-ui,sans-serif;font-size:13px;color:var(--text);}
+.panel[hidden]{display:none;}
+.panel-section{padding:14px 16px;border-bottom:1px solid var(--border);}
+.panel-section:last-child{border-bottom:none;}
+.panel h3{font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+.panel p{color:var(--muted);line-height:1.5;margin-bottom:8px;}
+.panel-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px;}
+.panel input,.panel select{font-size:14px;padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:#fff;color:var(--text);height:34px;font-family:system-ui,sans-serif;}
+.panel input{width:170px;text-transform:uppercase;letter-spacing:0.08em;}
+.sync-code{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:700;letter-spacing:0.08em;color:var(--navy);background:var(--gold-light);border:1px solid var(--gold-mid);border-radius:8px;padding:5px 10px;}
+.panel-note{font-size:12px;color:var(--muted);margin-top:8px;}
+.panel-note.error{color:#8A2020;}
+.action-btn.on{background:var(--gold-light);color:var(--navy);border-color:var(--gold-mid);}
+
 /* RESPONSIVE */
 @media(max-width:520px){
   .readings-grid{grid-template-columns:1fr;}
@@ -148,6 +196,7 @@ body{font-family:Georgia,'Times New Roman',serif;background:var(--bg);color:var(
 </div>
 
 <div class="wrap">
+  <div class="today-banner" id="todayBanner" aria-live="polite"></div>
   <div class="stats-row" id="statsRow"></div>
 
   <div class="prog-section">
@@ -187,6 +236,12 @@ body{font-family:Georgia,'Times New Roman',serif;background:var(--bg);color:var(
     <button class="action-btn" id="dlBtn"><i class="ti ti-download"></i> Export CSV</button>
     <button class="action-btn" id="importBtn"><i class="ti ti-upload"></i> Import CSV</button>
     <input type="file" id="importFile" accept=".csv" style="display:none"/>
+    <button class="action-btn" id="syncBtn" aria-expanded="false" aria-controls="syncPanel"><i class="ti ti-cloud"></i> Sync &amp; reminders</button>
+  </div>
+
+  <div class="panel" id="syncPanel" hidden>
+    <div class="panel-section" id="syncSection"></div>
+    <div class="panel-section" id="reminderSection"></div>
   </div>
 
   <div class="legend">
@@ -219,7 +274,13 @@ const ICONS={
   'chevron-up':'<path d="M6 15l6 -6l6 6"/>',
   'chevron-down':'<path d="M6 9l6 6l6 -6"/>',
   'chevron-left':'<path d="M15 6l-6 6l6 6"/>',
-  'chevron-right':'<path d="M9 6l6 6l-6 6"/>'
+  'chevron-right':'<path d="M9 6l6 6l-6 6"/>',
+  'external-link':'<path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/>',
+  'bell':'<path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/>',
+  'cloud':'<path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"/>',
+  'copy':'<path d="M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>',
+  'refresh':'<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>',
+  'calendar-event':'<path d="M4 5m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M16 3l0 4"/><path d="M8 3l0 4"/><path d="M4 11l16 0"/><path d="M8 15h2v2h-2z"/>'
 };
 function ic(name,cls){
   return `<svg class="ti${cls?' '+cls:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||''}</svg>`;
@@ -232,30 +293,74 @@ document.querySelectorAll('i.ti').forEach(el=>{
 });
 
 // ---- Progress storage ----
-// nt365v2: {"g":[days],"o":[days]} holds each track's completion separately.
+// nt365v2: {"g":[days],"o":[days],"ts":{"g:12":ms}} holds each track's completed readings, and when
+//          each reading last changed (used to merge progress between synced devices).
 // nt365v1: days where BOTH readings are done. Still written so older copies of the app keep working,
 //          and read once to migrate existing progress (a v1 day counts as both readings done).
 const KEY_V1='nt365v1',KEY_V2='nt365v2',KEY_PAGE='nt365v1_page';
-let doneG=new Set(),doneO=new Set();
+const KEY_SYNC='nt365_sync_code',KEY_REMINDER='nt365_reminder';
+let doneG=new Set(),doneO=new Set(),changedAt={};
 (function loadProgress(){
   try{
     const v2=localStorage.getItem(KEY_V2);
-    if(v2){const o=JSON.parse(v2);doneG=new Set(o.g||[]);doneO=new Set(o.o||[]);return;}
+    if(v2){const o=JSON.parse(v2);doneG=new Set(o.g||[]);doneO=new Set(o.o||[]);changedAt=o.ts||{};return;}
     const v1=JSON.parse(localStorage.getItem(KEY_V1)||'[]');
     doneG=new Set(v1);doneO=new Set(v1);
   }catch(e){}
 })();
 function isDayDone(d){return doneG.has(d)&&doneO.has(d);}
 function fullDays(){return PLAN.filter(e=>isDayDone(e.d)).map(e=>e.d);}
-function save(){
+function progressState(){
+  return {g:[...doneG].sort((a,b)=>a-b),o:[...doneO].sort((a,b)=>a-b),ts:{...changedAt}};
+}
+function saveLocal(){
   try{
-    localStorage.setItem(KEY_V2,JSON.stringify({g:[...doneG].sort((a,b)=>a-b),o:[...doneO].sort((a,b)=>a-b)}));
+    localStorage.setItem(KEY_V2,JSON.stringify(progressState()));
     localStorage.setItem(KEY_V1,JSON.stringify(fullDays()));
     localStorage.setItem(KEY_PAGE,page);
   }catch(e){}
 }
+function save(){saveLocal();scheduleSync();}
+// Record a change to one reading. Every change goes through here so sync can merge correctly.
+function setRead(track,d,val){
+  const s=track==='g'?doneG:doneO;
+  if(val)s.add(d);else s.delete(d);
+  changedAt[track+':'+d]=Date.now();
+}
+// Same merge as netlify/lib/state.mjs: the newer change to each reading wins; with no timestamps
+// on either side (progress from before sync existed), a reading counts as done if either has it.
+function mergeStates(a,b){
+  const out={g:[],o:[],ts:{}};
+  for(const t of ['g','o']){
+    const A=new Set(a[t]),B=new Set(b[t]);
+    for(let d=1;d<=365;d++){
+      const k=t+':'+d,ta=a.ts[k]||0,tb=b.ts[k]||0;
+      const done=ta>tb?A.has(d):tb>ta?B.has(d):(A.has(d)||B.has(d));
+      if(done)out[t].push(d);
+      if(ta||tb)out.ts[k]=Math.max(ta,tb);
+    }
+  }
+  return out;
+}
+function applyState(s){doneG=new Set(s.g);doneO=new Set(s.o);changedAt={...s.ts};saveLocal();render();}
 
 let expanded=new Set(),page=parseInt(localStorage.getItem(KEY_PAGE)||'1')||1,activeMonth=null,searchVal='',statusVal='',trackVal='';
+
+// ---- Calendar ----
+// Plan day for today's local date: 1 = Jul 1 2026. Below 1 or above 365 when outside the plan.
+function todayDay(){
+  const n=new Date();
+  return Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(2026,6,1))/864e5)+1;
+}
+function dayDateLong(d){
+  const e=PLAN[d-1];return e.date.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+}
+
+// ---- Passage links ----
+const BIBLE_VERSION='NIV';
+function passageUrl(ref){
+  return 'https://www.biblegateway.com/passage/?search='+encodeURIComponent(ref.replace(/[–—]/g,'-'))+'&version='+BIBLE_VERSION;
+}
 
 function bookLabel(ref,gospel){
   if(gospel){
@@ -294,8 +399,80 @@ function getFiltered(){
   });
 }
 
-function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function pct(n,of){return Math.round(n/of*100);}
+function plural(n,w){return n+' '+w+(n===1?'':'s');}
+
+// ---- Today banner ----
+function renderToday(){
+  const el=document.getElementById('todayBanner');
+  const t=todayDay();
+  if(t<1){
+    el.innerHTML=`<div class="tb-top"><span class="tb-kicker">Coming up</span></div>
+      <div class="tb-title">The plan begins ${PLAN[0].date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</div>
+      <div class="tb-status">${plural(1-t,'day')} to go.</div>`;
+    return;
+  }
+  if(t>365){
+    const days=fullDays().length;
+    el.innerHTML=`<div class="tb-top"><span class="tb-kicker">Plan complete</span></div>
+      <div class="tb-title">The reading year has ended</div>
+      <div class="tb-status">You finished <strong>${days} of 365 days</strong>${days<365?'. Unread days are still here whenever you want them.':'. Well done.'}</div>`;
+    return;
+  }
+  let behind=0,ahead=0,firstUnread=null;
+  for(let d=1;d<t;d++)if(!isDayDone(d)){behind++;if(firstUnread===null)firstUnread=d;}
+  for(let d=t+1;d<=365;d++)if(isDayDone(d))ahead++;
+  const todayDone=isDayDone(t),todayHalf=!todayDone&&(doneG.has(t)||doneO.has(t));
+  let cls='',msg;
+  if(behind>0){
+    cls='behind';
+    const perDay=behind<=7?'one extra day':'two extra days';
+    const catchDays=behind<=7?behind:Math.ceil(behind/2);
+    msg=`<strong>${plural(behind,'day')} behind.</strong> Read ${perDay} alongside today's for ${plural(catchDays,'day')} to catch up.`;
+  }else if(todayDone){
+    cls='done';msg=`<strong>Today's readings are done.</strong>${ahead?` You're ${plural(ahead,'day')} ahead.`:' You’re right on schedule.'}`;
+  }else if(ahead>0){
+    cls='ahead';msg=`<strong>${plural(ahead,'day')} ahead.</strong>${todayHalf?' One of today’s readings is done.':''}`;
+  }else{
+    msg=`<strong>On track.</strong> ${todayHalf?'One of today’s readings is done.':'Today’s readings are waiting.'}`;
+  }
+  const e=PLAN[t-1];
+  el.innerHTML=`<div class="tb-top"><span class="tb-kicker">Today · ${esc(dayDateLong(t))}</span></div>
+    <div class="tb-title">Day ${t}: ${esc(e.gr)} · ${esc(e.or)}</div>
+    <div class="tb-status ${cls}">${msg}</div>
+    <div class="tb-actions">
+      <button class="tb-btn primary" onclick="goToDay(${t},true)">${ic('calendar-event')} Go to today</button>
+      ${behind?`<button class="tb-btn" onclick="goToDay(${firstUnread},true)">First unread: Day ${firstUnread}</button>
+      <button class="tb-btn subtle" onclick="markBeforeToday()">Mark Days 1–${t-1} read</button>`:''}
+    </div>`;
+}
+
+// Clear filters, open the page holding `d`, and scroll it into view.
+function goToDay(d,expand){
+  d=Math.max(1,Math.min(365,d));
+  activeMonth=null;statusVal='';trackVal='';searchVal='';
+  document.getElementById('monthFilter').value='';document.getElementById('statusFilter').value='';
+  document.getElementById('trackFilter').value='';document.getElementById('searchInput').value='';
+  if(expand)expanded.add(d);
+  page=Math.ceil(d/PAGE_SIZE);
+  try{localStorage.setItem(KEY_PAGE,page);}catch(e){}
+  render();
+  setTimeout(()=>{const el=document.getElementById('card-'+d);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});},80);
+}
+
+function markBeforeToday(){
+  const t=Math.min(todayDay(),366);
+  if(t<=1)return;
+  if(!confirm(`Mark both readings for every day from Day 1 to Day ${t-1} as read?`))return;
+  let n=0;
+  for(let d=1;d<t;d++){
+    if(!doneG.has(d)){setRead('g',d,true);n++;}
+    if(!doneO.has(d)){setRead('o',d,true);n++;}
+  }
+  save();render();
+  showToast(n?`Marked ${plural(n,'reading')} as read.`:'Those days were already read.');
+}
 
 function renderStats(){
   const days=fullDays().length;
@@ -325,20 +502,28 @@ function trackSection(e,track,label){
       <div class="detail-track">
         <span class="track-badge ${g?'badge-gospel':'badge-other'}">${esc(label)}</span>
         <div class="track-ref-wrap"><span class="track-ref">${esc(ref)}</span><span class="track-verses">${v} verses</span></div>
-        <button class="track-btn${done?' done':''}" onclick="toggleTrack(${e.d},'${track}',event)">${done?ic('check')+' Read':'Mark read'}</button>
+        <div class="track-actions">
+          <a class="track-btn" href="${passageUrl(ref)}" target="_blank" rel="noopener">${ic('external-link')} Read</a>
+          <button class="track-btn${done?' done':''}" onclick="toggleTrack(${e.d},'${track}',event)">${done?ic('check')+' Read':'Mark read'}</button>
+        </div>
       </div>
       <div class="detail-block"><div class="detail-label">Context</div><div class="detail-text">${esc(c)}</div></div>
       <div class="detail-block"><div class="detail-label">Leadership Application</div><div class="detail-app">${esc(a)}</div></div>
     </div>`;
 }
 
+function pill(cls,label,ref,done){
+  return `<div class="reading-pill ${cls}"><span class="pill-label">${esc(label)}</span><span>${esc(ref)}</span>${done?`<span class="pill-check" title="Read">${ic('check')}</span>`:''}<a class="pill-link" href="${passageUrl(ref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open ${esc(ref)} (${BIBLE_VERSION})" aria-label="Open ${esc(ref)} on Bible Gateway">${ic('external-link')}</a></div>`;
+}
+
 function render(){
-  renderStats();renderMonthJump();
+  renderToday();renderStats();renderMonthJump();
   const filtered=getFiltered();
   const tot=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));
   if(page>tot)page=tot;
   const items=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
   const showG=trackVal!=='other',showO=trackVal!=='gospel';
+  const tDay=todayDay();
 
   if(!items.length){
     document.getElementById('listContainer').innerHTML=`<div class="no-results">${ic('search-off')}No readings match your filters.</div>`;
@@ -352,22 +537,22 @@ function render(){
         lastWk=wk;
       }
       const gDone=doneG.has(e.d),oDone=doneO.has(e.d);
-      const isDone=gDone&&oDone,isPartial=!isDone&&(gDone||oDone),isExp=expanded.has(e.d);
+      const isDone=gDone&&oDone,isPartial=!isDone&&(gDone||oDone),isExp=expanded.has(e.d),isToday=e.d===tDay;
       const gLabel=bookLabel(e.gr,true),oLabel=bookLabel(e.or,false);
       const verses=(showG?e.gv:0)+(showO?e.ov:0);
       const circleTitle=isDone?'Mark both readings unread':isPartial?'1 of 2 readings done. Tap to mark both read':'Mark both readings read';
       html+=`
-<div class="day-card${isDone?' completed':''}${isExp?' expanded':''}" id="card-${e.d}">
+<div class="day-card${isDone?' completed':''}${isExp?' expanded':''}${isToday?' today':''}" id="card-${e.d}">
   <div class="card-top" onclick="toggleExpand(${e.d},event)">
     <span class="day-num${isDone?' done':''}">Day ${e.d}</span>
-    <span class="day-date">${e.dt}</span>
+    <span class="day-date">${e.dt}${isToday?'<span class="today-tag">Today</span>':''}</span>
     <span class="verse-count">${verses}v</span>
     <button class="complete-btn${isDone?' done':''}${isPartial?' partial':''}" onclick="toggleComplete(${e.d},event)" title="${circleTitle}" aria-label="${circleTitle}">${isDone?ic('check'):''}</button>
     <button class="expand-btn" onclick="toggleExpand(${e.d},event)" aria-label="Show notes">${ic(isExp?'chevron-up':'chevron-down')}</button>
   </div>
   <div class="readings-grid${showG&&showO?'':' single'}" onclick="toggleExpand(${e.d},event)">
-    ${showG?`<div class="reading-pill pill-gospel"><span class="pill-label">${esc(gLabel)}</span><span>${esc(e.gr)}</span>${gDone?`<span class="pill-check" title="Read">${ic('check')}</span>`:''}</div>`:''}
-    ${showO?`<div class="reading-pill pill-other"><span class="pill-label">${esc(oLabel)}</span><span>${esc(e.or)}</span>${oDone?`<span class="pill-check" title="Read">${ic('check')}</span>`:''}</div>`:''}
+    ${showG?pill('pill-gospel',gLabel,e.gr,gDone):''}
+    ${showO?pill('pill-other',oLabel,e.or,oDone):''}
   </div>
   <div class="card-detail${isExp?' open':''}">${showG?trackSection(e,'g',gLabel):''}${showO?trackSection(e,'o',oLabel):''}
   </div>
@@ -394,13 +579,14 @@ function toggleComplete(d,ev){
   ev.stopPropagation();
   if(trackVal==='gospel')return toggleTrack(d,'g',ev);
   if(trackVal==='other')return toggleTrack(d,'o',ev);
-  if(isDayDone(d)){doneG.delete(d);doneO.delete(d);}else{doneG.add(d);doneO.add(d);}
+  const val=!isDayDone(d);
+  if(doneG.has(d)!==val)setRead('g',d,val);
+  if(doneO.has(d)!==val)setRead('o',d,val);
   save();render();
 }
 function toggleTrack(d,track,ev){
   ev.stopPropagation();
-  const s=track==='g'?doneG:doneO;
-  if(s.has(d))s.delete(d);else s.add(d);
+  setRead(track,d,!(track==='g'?doneG:doneO).has(d));
   save();render();
 }
 function toggleExpand(d,ev){ev.stopPropagation();if(expanded.has(d))expanded.delete(d);else expanded.add(d);render();}
@@ -408,7 +594,7 @@ function toggleExpand(d,ev){ev.stopPropagation();if(expanded.has(d))expanded.del
 function showToast(msg,isError){
   const ex=document.getElementById('nt365-toast');if(ex)ex.remove();
   const t=document.createElement('div');t.id='nt365-toast';t.textContent=msg;
-  t.style.cssText=`position:fixed;bottom:28px;left:50%;transform:translateX(-50%);
+  t.style.cssText=`position:fixed;bottom:calc(28px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
     background:${isError?'#7A2020':'#1B2A3A'};color:#fff;font-family:system-ui,sans-serif;
     font-size:13px;padding:12px 22px;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,0.25);
     z-index:9999;max-width:90vw;text-align:center;animation:fadeInUp 0.2s ease;`;
@@ -466,12 +652,205 @@ function importCSV(file){
         if(o)newO.add(day);
       });
       if(newG.size+newO.size===0&&!confirm('No completed readings found in this file. Continue and reset progress?'))return;
-      doneG=newG;doneO=newO;save();render();
+      // An import replaces progress, so every reading counts as changed now (synced devices follow it).
+      for(let d=1;d<=365;d++){setRead('g',d,newG.has(d));setRead('o',d,newO.has(d));}
+      save();render();
       const days=fullDays().length;
       showToast(`Restored ${days} completed day${days!==1?'s':''} (${newG.size} Gospel, ${newO.size} Epistles readings).`);
     }catch(err){showToast('Could not read file. Please use a CSV exported from this app.',true);}
   };
   reader.readAsText(file);
+}
+
+// ---- Sync & reminders ----
+// Both need the Netlify functions in netlify/ (see README). Without them the app works as before.
+let syncCode=localStorage.getItem(KEY_SYNC)||'';
+let syncState={busy:false,at:0,error:''};
+let apiAvailable=null,vapidKey='';
+let reminder=null;try{reminder=JSON.parse(localStorage.getItem(KEY_REMINDER)||'null');}catch(e){}
+let reminderMsg={text:'',error:false};
+let syncTimer=null;
+
+async function api(path,body){
+  const res=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});
+  let data={};try{data=await res.json();}catch(e){}
+  if(!res.ok){const err=new Error(data.error||('Request failed ('+res.status+')'));err.status=res.status;throw err;}
+  return data;
+}
+async function checkApi(){
+  if(apiAvailable!==null)return apiAvailable;
+  try{vapidKey=(await api('/api/push')).publicKey;apiAvailable=!!vapidKey;}catch(e){apiAvailable=false;}
+  return apiAvailable;
+}
+
+function scheduleSync(){
+  if(!syncCode)return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(syncNow,1500);
+}
+async function syncNow(){
+  if(!syncCode||syncState.busy)return;
+  syncState.busy=true;renderPanel();
+  try{
+    const out=await api('/api/sync',{code:syncCode,state:progressState()});
+    applyState(mergeStates(progressState(),out.state));
+    syncState={busy:false,at:Date.now(),error:''};
+  }catch(e){
+    syncState={busy:false,at:syncState.at,error:e.status===404?'This sync code no longer exists. Turn sync off and create a new one.':navigator.onLine===false?'Offline. Changes will sync when you’re back online.':'Couldn’t reach the sync service. Will try again later.'};
+  }
+  renderPanel();
+}
+async function createSync(){
+  try{
+    const out=await api('/api/sync',{state:progressState()});
+    syncCode=out.code;localStorage.setItem(KEY_SYNC,syncCode);
+    syncState={busy:false,at:Date.now(),error:''};
+    showToast('Sync is on. Enter this code on your other devices.');
+    refreshReminderCode();
+  }catch(e){showToast('Couldn’t turn on sync: '+e.message,true);}
+  renderPanel();
+}
+async function joinSync(){
+  const input=document.getElementById('joinCode');
+  const code=(input&&input.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^(.{4})(.{4})(.{4})$/,'$1-$2-$3');
+  if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){showToast('Enter the 12-character code from your other device.',true);return;}
+  try{
+    const out=await api('/api/sync',{code,state:progressState()});
+    syncCode=code;localStorage.setItem(KEY_SYNC,syncCode);
+    applyState(mergeStates(progressState(),out.state));
+    syncState={busy:false,at:Date.now(),error:''};
+    showToast('Joined. This device now shares progress with your others.');
+    refreshReminderCode();
+  }catch(e){showToast(e.status===404?'That sync code wasn’t found. Check it and try again.':'Couldn’t join: '+e.message,true);}
+  renderPanel();
+}
+function leaveSync(){
+  if(!confirm('Stop syncing on this device? Progress stays here, but changes won’t be shared any more.'))return;
+  syncCode='';localStorage.removeItem(KEY_SYNC);syncState={busy:false,at:0,error:''};
+  refreshReminderCode();renderPanel();
+}
+function copySyncCode(){
+  (navigator.clipboard?navigator.clipboard.writeText(syncCode):Promise.reject()).then(()=>showToast('Sync code copied.'),()=>showToast('Your code is '+syncCode));
+}
+
+// Reminders are Web Push notifications. On iPhone they work only in the Home Screen app (iOS 16.4+).
+function pushSupport(){
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  if(ios&&!standalone)return 'install';
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return 'unsupported';
+  if(Notification.permission==='denied')return 'denied';
+  return 'ok';
+}
+function hourLabel(h){const d=new Date(2026,0,1,h);return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});}
+function urlB64ToUint8Array(b64){
+  const pad='='.repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/'));
+  return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function currentSubscription(){
+  const reg=await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function saveReminder(hour){
+  const sub=await currentSubscription();
+  if(!sub)throw new Error('No push subscription');
+  await api('/api/push',{action:'subscribe',subscription:sub.toJSON(),hour,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,code:syncCode||null});
+  reminder={hour,endpoint:sub.endpoint};localStorage.setItem(KEY_REMINDER,JSON.stringify(reminder));
+}
+async function enableReminder(){
+  const hour=+document.getElementById('reminderHour').value;
+  // Ask for permission first, straight from the tap: iPhone only shows the prompt from a direct tap.
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){reminderMsg={text:'Notifications are blocked. Allow them for this app in Settings, then try again.',error:true};renderPanel();return;}
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8Array(vapidKey)});
+    await saveReminder(hour);
+    reminderMsg={text:`Daily reminder set for ${hourLabel(hour)}.`,error:false};
+  }catch(e){reminderMsg={text:'Couldn’t turn on reminders: '+e.message,error:true};}
+  renderPanel();
+}
+async function changeReminderTime(){
+  const hour=+document.getElementById('reminderHour').value;
+  try{await saveReminder(hour);reminderMsg={text:`Reminder moved to ${hourLabel(hour)}.`,error:false};}
+  catch(e){reminderMsg={text:'Couldn’t change the time: '+e.message,error:true};}
+  renderPanel();
+}
+async function disableReminder(){
+  try{
+    const sub=await currentSubscription();
+    const endpoint=(sub&&sub.endpoint)||(reminder&&reminder.endpoint);
+    if(sub)await sub.unsubscribe();
+    if(endpoint)await api('/api/push',{action:'unsubscribe',endpoint});
+  }catch(e){}
+  reminder=null;localStorage.removeItem(KEY_REMINDER);
+  reminderMsg={text:'Reminders are off on this device.',error:false};renderPanel();
+}
+async function testReminder(){
+  try{await api('/api/push',{action:'test',endpoint:reminder.endpoint});reminderMsg={text:'Test sent. It should arrive in a few seconds.',error:false};}
+  catch(e){reminderMsg={text:e.message,error:true};}
+  renderPanel();
+}
+// Reminders are skipped on days already finished, which needs the current sync code.
+function refreshReminderCode(){if(reminder)saveReminder(reminder.hour).catch(()=>{});}
+
+function renderPanel(){
+  const panel=document.getElementById('syncPanel');
+  document.getElementById('syncBtn').classList.toggle('on',!!syncCode||!!reminder);
+  if(panel.hidden)return;
+  const syncEl=document.getElementById('syncSection'),remEl=document.getElementById('reminderSection');
+  if(apiAvailable===null){syncEl.innerHTML='<p>Checking…</p>';remEl.innerHTML='';return;}
+  if(!apiAvailable){
+    syncEl.innerHTML=`<h3>${ic('cloud')} Sync &amp; reminders</h3>
+      <p>These need the app to be served from the Netlify site linked to its GitHub repository, which runs the small sync and reminder service. This copy can’t reach it, so your progress stays on this device. Export CSV is your backup.</p>`;
+    remEl.innerHTML='';return;
+  }
+  if(syncCode){
+    const when=syncState.busy?'Syncing…':syncState.at?'Last synced '+new Date(syncState.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Not synced yet';
+    syncEl.innerHTML=`<h3>${ic('cloud')} Sync across devices</h3>
+      <p>Enter this code on your other devices to share progress. Anyone with the code can see and change this progress, so keep it to yourself.</p>
+      <div class="panel-row"><span class="sync-code" id="syncCodeText">${esc(syncCode)}</span>
+        <button class="tb-btn" onclick="copySyncCode()">${ic('copy')} Copy</button></div>
+      <div class="panel-row">
+        <button class="tb-btn" onclick="syncNow()" ${syncState.busy?'disabled':''}>${ic('refresh')} Sync now</button>
+        <button class="tb-btn subtle" onclick="leaveSync()">Turn off on this device</button></div>
+      <div class="panel-note${syncState.error?' error':''}">${esc(syncState.error||when)}</div>`;
+  }else{
+    syncEl.innerHTML=`<h3>${ic('cloud')} Sync across devices</h3>
+      <p>Keep your progress the same on your phone, tablet and computer. Turn it on here, then enter the code on each other device.</p>
+      <div class="panel-row"><button class="tb-btn primary" onclick="createSync()">Create sync code</button></div>
+      <div class="panel-row"><input id="joinCode" placeholder="XXXX-XXXX-XXXX" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Sync code from another device"/>
+        <button class="tb-btn" onclick="joinSync()">Join with code</button></div>`;
+  }
+  const support=pushSupport();
+  const hourOpts=sel=>Array.from({length:19},(_,i)=>i+4).map(h=>`<option value="${h}"${h===sel?' selected':''}>${hourLabel(h)}</option>`).join('');
+  let r=`<h3>${ic('bell')} Daily reminder</h3>`;
+  if(support==='install'){
+    r+=`<p>On iPhone, reminders work in the Home Screen app. In Safari tap Share, then <strong>Add to Home Screen</strong>, open NT365 from your Home Screen, and turn reminders on there.</p>`;
+  }else if(support==='unsupported'){
+    r+=`<p>This browser can’t show reminders. On iPhone, use the Home Screen app (iOS 16.4 or later).</p>`;
+  }else if(support==='denied'){
+    r+=`<p>Notifications are blocked for this app. Allow them in your device’s Settings, then come back here.</p>`;
+  }else if(reminder){
+    r+=`<p>You’ll get today’s readings at <strong>${hourLabel(reminder.hour)}</strong> each day${syncCode?', unless you’ve already read them':''}.</p>
+      <div class="panel-row"><select id="reminderHour" aria-label="Reminder time">${hourOpts(reminder.hour)}</select>
+        <button class="tb-btn" onclick="changeReminderTime()">Change time</button></div>
+      <div class="panel-row"><button class="tb-btn" onclick="testReminder()">Send a test</button>
+        <button class="tb-btn subtle" onclick="disableReminder()">Turn off</button></div>`;
+  }else{
+    r+=`<p>Get a notification with the day’s two readings at a time you choose.</p>
+      <div class="panel-row"><select id="reminderHour" aria-label="Reminder time">${hourOpts(6)}</select>
+        <button class="tb-btn primary" onclick="enableReminder()">Turn on reminder</button></div>`;
+  }
+  if(reminderMsg.text)r+=`<div class="panel-note${reminderMsg.error?' error':''}">${esc(reminderMsg.text)}</div>`;
+  remEl.innerHTML=r;
+}
+async function togglePanel(){
+  const panel=document.getElementById('syncPanel'),btn=document.getElementById('syncBtn');
+  panel.hidden=!panel.hidden;btn.setAttribute('aria-expanded',String(!panel.hidden));
+  renderPanel();
+  if(!panel.hidden){await checkApi();renderPanel();}
 }
 
 // Init controls
@@ -484,21 +863,40 @@ document.getElementById('trackFilter').addEventListener('change',e=>{trackVal=e.
 document.getElementById('dlBtn').addEventListener('click',exportCSV);
 document.getElementById('importBtn').addEventListener('click',()=>document.getElementById('importFile').click());
 document.getElementById('importFile').addEventListener('change',e=>{if(e.target.files[0])importCSV(e.target.files[0]);e.target.value='';});
+document.getElementById('syncBtn').addEventListener('click',togglePanel);
 
-// On load: jump to the page holding the first day that isn't fully read, and scroll it into view.
+// Offline support and reminders. Service workers only run when the app is served over http(s).
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+// Sync when the app opens or comes back to the foreground, and when the connection returns.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderToday();syncNow();}});
+window.addEventListener('online',syncNow);
+
+// On load: a reminder link (?day=N) opens that day. Otherwise jump to the first day that isn't
+// fully read and scroll it into view.
 (function(){
-  const firstUndone=PLAN.find(e=>!isDayDone(e.d));
-  if(firstUndone){
-    page=Math.ceil((PLAN.indexOf(firstUndone)+1)/PAGE_SIZE);
-    try{localStorage.setItem(KEY_PAGE,page);}catch(e){}
+  const params=new URLSearchParams(location.search);
+  const linked=parseInt(params.get('day'),10);
+  if(linked>=1&&linked<=365){
+    history.replaceState(null,'',location.pathname);
+    goToDay(linked,true);
+  }else{
+    const firstUndone=PLAN.find(e=>!isDayDone(e.d));
+    if(firstUndone){
+      page=Math.ceil((PLAN.indexOf(firstUndone)+1)/PAGE_SIZE);
+      try{localStorage.setItem(KEY_PAGE,page);}catch(e){}
+    }
+    render();
+    if(firstUndone){
+      setTimeout(()=>{
+        const el=document.getElementById('card-'+firstUndone.d);
+        if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
+      },80);
+    }
   }
-  render();
-  if(firstUndone){
-    setTimeout(()=>{
-      const el=document.getElementById('card-'+firstUndone.d);
-      if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
-    },80);
-  }
+  renderPanel();
+  syncNow();
 })();
 </script>
 </body>
