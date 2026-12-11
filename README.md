@@ -23,15 +23,23 @@ Single-file HTML app (no build step, no backend): **New Testament 365-Day Readin
   `or`, `ov`, `oc`, `oa` (other track equivalents).
 - `const START=new Date(2026,6,1)` builds the date objects and `month` field.
   The `dt` strings are baked into the JSON, so changing the start date means changing both.
-- localStorage keys: `nt365v1` (completed days) and `nt365v1_page` (last page viewed).
+- localStorage keys:
+  - `nt365v2`: `{"g":[days],"o":[days]}`, each track's completed readings. This is the source of truth.
+  - `nt365v1`: days where both readings are done. Still written so older copies of the app keep working,
+    and read once on first load to migrate existing progress (a v1 day counts as both readings done).
+  - `nt365v1_page`: last page viewed.
 - `PAGE_SIZE` = 14 days per page, grouped into week blocks.
 
 ## Features
-- Tap the circle to mark a day complete.
-- Stats row and 3 progress bars (Overall / Gospels / Epistles).
-- Search, plus filters for month, status (done/pending) and track (Gospel/Epistles).
+- Tap the circle to mark both of a day's readings complete. It shows half-filled when only one is done.
+- Open a card and use "Mark read" to complete the Gospel or Epistles reading on its own.
+- Stats row and 3 progress bars: Overall (all 730 readings), Gospels and Epistles (each track's own progress).
+- Search, plus filters for month, status (done/pending) and track (Gospel/Epistles). With a track
+  selected, cards show only that reading, and status, search and the day circle follow that track.
 - Month jump buttons and expandable cards (Context + Leadership Application).
-- Export CSV (backup) and Import CSV (restore), plus toast messages.
+- Export CSV (backup) and Import CSV (restore), plus toast messages. Export includes Gospel Completed,
+  Other Completed and Completed columns. Import reads columns by header name with a proper CSV parser,
+  and still accepts older exports that only have Completed.
 - On load, it jumps to the page holding the first unchecked day and scrolls that card to
   center. This overrides the saved page (`nt365v1_page`) when any day is unchecked. If all
   365 are complete, it opens on the saved page.
@@ -39,19 +47,19 @@ Single-file HTML app (no build step, no backend): **New Testament 365-Day Readin
 ## Design
 Navy `#1B2A3A` header, gold `#C9A84C` accents, cream `#F7F4EF` background.
 Gospel pills blue (`#EAF0F8` / `#1B3A6E`), other pills green (`#EAF2EA` / `#1A4A2A`).
-Georgia body, system-ui labels, mobile-first, Tabler icons via CDN.
+Georgia body, system-ui labels, mobile-first. Tabler icons (MIT) are inlined as SVG paths, so the app works offline.
 
-## Known issues
-1. Gospels and Epistles progress bars both equal overall % (same day completes both).
-   They don't track separate progress.
-2. Context/application text was originally matched by book+chapter lookup, so several
-   days in the same chapter may share identical or near-identical notes. Audit and rewrite.
-3. Import CSV parses with a naive `split(',')`, which only works because "Completed" is the
-   last column. Use a proper CSV parser.
-4. Progress lives only in localStorage (single device/browser). No cloud sync; Export CSV is the backup.
-5. Tabler icons load from a CDN, so icons won't render offline unless the CSS/font is inlined.
+## Resolved issues
+1. Gospels and Epistles progress bars now track each reading separately.
+2. Every day has its own Context and Leadership Application note for both readings: 365 unique notes
+   per field. The original notes were matched by book and chapter, so the Gospel track had only 89
+   distinct notes and the other track 154.
+3. Import CSV uses an RFC 4180 parser and finds columns by header.
+4. Icons are inline SVG; there is no CDN dependency.
+
+## Known limitations
+- Progress lives only in localStorage (single device/browser). No cloud sync; Export CSV is the backup.
 
 ## Possible next steps
-- Fix the issues above.
 - Optional cross-device sync (e.g. Supabase) or a progress export code.
 - Companion OT plan in the same format.
