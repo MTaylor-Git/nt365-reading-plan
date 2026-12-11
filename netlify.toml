@@ -1,0 +1,16 @@
+# Netlify settings, used when this repository is linked to a Netlify site.
+# The app itself is plain static files in site/; the functions add sync and reminders.
+[build]
+  publish = "site"
+  functions = "netlify/functions"
+
+# The app used to be served as a single file. Keep old links and home-screen icons working.
+[[redirects]]
+  from = "/NT365-Reading-Plan.html"
+  to = "/"
+  status = 301
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
