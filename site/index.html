@@ -169,8 +169,12 @@ a.track-btn{text-decoration:none;}
 .panel p{color:var(--muted);line-height:1.5;margin-bottom:8px;}
 .panel-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px;}
 .panel input,.panel select{font-size:14px;padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:#fff;color:var(--text);height:34px;font-family:system-ui,sans-serif;}
-.panel input{width:170px;text-transform:uppercase;letter-spacing:0.08em;}
-.sync-code{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:700;letter-spacing:0.08em;color:var(--navy);background:var(--gold-light);border:1px solid var(--gold-mid);border-radius:8px;padding:5px 10px;}
+.panel input{flex:1;min-width:150px;font-family:ui-monospace,Menlo,monospace;}
+.panel-steps{color:var(--muted);line-height:1.5;margin:0 0 8px 18px;font-size:13px;}
+.panel-steps li{margin-bottom:4px;}
+.panel a{color:var(--navy);}
+a.tb-btn{text-decoration:none;}
+a.tb-btn.primary{color:#fff;}
 .panel-note{font-size:12px;color:var(--muted);margin-top:8px;}
 .panel-note.error{color:#8A2020;}
 .action-btn.on{background:var(--gold-light);color:var(--navy);border-color:var(--gold-mid);}
@@ -298,7 +302,7 @@ document.querySelectorAll('i.ti').forEach(el=>{
 // nt365v1: days where BOTH readings are done. Still written so older copies of the app keep working,
 //          and read once to migrate existing progress (a v1 day counts as both readings done).
 const KEY_V1='nt365v1',KEY_V2='nt365v2',KEY_PAGE='nt365v1_page';
-const KEY_SYNC='nt365_sync_code',KEY_REMINDER='nt365_reminder';
+const KEY_SYNC='nt365_gist_sync',KEY_REMINDER='nt365_reminder_hour';
 let doneG=new Set(),doneO=new Set(),changedAt={};
 (function loadProgress(){
   try{
@@ -327,7 +331,7 @@ function setRead(track,d,val){
   if(val)s.add(d);else s.delete(d);
   changedAt[track+':'+d]=Date.now();
 }
-// Same merge as netlify/lib/state.mjs: the newer change to each reading wins; with no timestamps
+// Merge two progress states: the newer change to each reading wins; with no timestamps
 // on either side (progress from before sync existed), a reading counts as done if either has it.
 function mergeStates(a,b){
   const out={g:[],o:[],ts:{}};
@@ -662,195 +666,135 @@ function importCSV(file){
   reader.readAsText(file);
 }
 
-// ---- Sync & reminders ----
-// Both need the Netlify functions in netlify/ (see README). Without them the app works as before.
-let syncCode=localStorage.getItem(KEY_SYNC)||'';
-let syncState={busy:false,at:0,error:''};
-let apiAvailable=null,vapidKey='';
-let reminder=null;try{reminder=JSON.parse(localStorage.getItem(KEY_REMINDER)||'null');}catch(e){}
-let reminderMsg={text:'',error:false};
-let syncTimer=null;
+// ---- Sync (a private GitHub Gist) ----
+// Progress is kept in one secret gist named nt365-progress.json in your GitHub account. Each device
+// connects once with a GitHub token that only has the "gist" permission; the newer change to each
+// reading wins when devices disagree. Without sync the app works as before, on this device only.
+const GH_API='https://api.github.com',GIST_FILE='nt365-progress.json';
+const TOKEN_URL='https://github.com/settings/tokens/new?scopes=gist&description=NT365%20Reading%20Plan%20sync';
+let gistSync=null;try{gistSync=JSON.parse(localStorage.getItem(KEY_SYNC)||'null');}catch(e){}  // {token,id}
+let syncState={busy:false,at:0,error:''},syncTimer=null,syncAgain=false;
 
-async function api(path,body){
-  const res=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});
-  let data={};try{data=await res.json();}catch(e){}
-  if(!res.ok){const err=new Error(data.error||('Request failed ('+res.status+')'));err.status=res.status;throw err;}
-  return data;
+async function gh(path,opts={},token=gistSync&&gistSync.token){
+  const headers={Accept:'application/vnd.github+json',Authorization:'Bearer '+token};
+  if(opts.body)headers['Content-Type']='application/json';
+  const res=await fetch(GH_API+path,{...opts,headers,cache:'no-store'});
+  if(!res.ok){const e=new Error('GitHub answered '+res.status);e.status=res.status;throw e;}
+  return res.json();
 }
-async function checkApi(){
-  if(apiAvailable!==null)return apiAvailable;
-  try{vapidKey=(await api('/api/push')).publicKey;apiAvailable=!!vapidKey;}catch(e){apiAvailable=false;}
-  return apiAvailable;
+function gistPayload(state){
+  return JSON.stringify({description:'NT365 Reading Plan progress (used by the app to sync devices)',
+    files:{[GIST_FILE]:{content:JSON.stringify(state)}}});
+}
+async function readGist(g){
+  const f=g.files&&g.files[GIST_FILE];
+  if(!f)return {g:[],o:[],ts:{}};
+  const text=f.truncated?await (await fetch(f.raw_url,{cache:'no-store'})).text():f.content;
+  const s=JSON.parse(text||'{}');
+  return {g:Array.isArray(s.g)?s.g:[],o:Array.isArray(s.o)?s.o:[],ts:s.ts&&typeof s.ts==='object'?s.ts:{}};
+}
+async function findGist(token){
+  for(let p=1;p<=10;p++){
+    const list=await gh(`/gists?per_page=100&page=${p}`,{},token);
+    const hit=list.find(g=>g.files&&g.files[GIST_FILE]);
+    if(hit)return hit.id;
+    if(list.length<100)break;
+  }
+  return null;
+}
+const sameState=(a,b)=>JSON.stringify(mergeStates(a,a))===JSON.stringify(mergeStates(b,b));
+function syncError(e){
+  if(e.status===401)return 'GitHub no longer accepts this token (it may have expired). Turn sync off, then connect again with a new token.';
+  if(e.status===404)return 'The sync gist was deleted. Turn sync off, then connect again to start a new one.';
+  if(navigator.onLine===false)return 'Offline. Changes will sync when you’re back online.';
+  return 'Couldn’t reach GitHub. Will try again later.';
 }
 
 function scheduleSync(){
-  if(!syncCode)return;
+  if(!gistSync)return;
   clearTimeout(syncTimer);
   syncTimer=setTimeout(syncNow,1500);
 }
 async function syncNow(){
-  if(!syncCode||syncState.busy)return;
+  if(!gistSync)return;
+  if(syncState.busy){syncAgain=true;return;}
   syncState.busy=true;renderPanel();
   try{
-    const out=await api('/api/sync',{code:syncCode,state:progressState()});
-    applyState(mergeStates(progressState(),out.state));
+    const remote=await readGist(await gh('/gists/'+gistSync.id));
+    const merged=mergeStates(progressState(),remote);
+    if(!sameState(merged,remote))await gh('/gists/'+gistSync.id,{method:'PATCH',body:gistPayload(merged)});
+    if(!sameState(merged,progressState()))applyState(merged);
     syncState={busy:false,at:Date.now(),error:''};
+  }catch(e){syncState={busy:false,at:syncState.at,error:syncError(e)};}
+  renderPanel();
+  if(syncAgain){syncAgain=false;syncNow();}
+}
+async function connectSync(){
+  const input=document.getElementById('ghToken');
+  const token=(input&&input.value||'').trim();
+  if(!token){showToast('Paste your GitHub token first.',true);return;}
+  syncState={busy:true,at:0,error:''};renderPanel();
+  try{
+    let id=await findGist(token);
+    if(!id)id=(await gh('/gists',{method:'POST',body:gistPayload(progressState()).replace(/^\{/,'{"public":false,')},token)).id;
+    gistSync={token,id};localStorage.setItem(KEY_SYNC,JSON.stringify(gistSync));
+    syncState={busy:false,at:0,error:''};
+    await syncNow();
+    if(!syncState.error)showToast('Sync is on. Connect your other devices with the same token.');
   }catch(e){
-    syncState={busy:false,at:syncState.at,error:e.status===404?'This sync code no longer exists. Turn sync off and create a new one.':navigator.onLine===false?'Offline. Changes will sync when you’re back online.':'Couldn’t reach the sync service. Will try again later.'};
+    syncState={busy:false,at:0,error:''};renderPanel();
+    showToast(e.status===401?'GitHub didn’t accept that token. Check it and try again.':e.status===403||e.status===404?'That token can’t use gists. Make one with the “gist” box ticked.':'Couldn’t reach GitHub: '+e.message,true);
   }
-  renderPanel();
-}
-async function createSync(){
-  try{
-    const out=await api('/api/sync',{state:progressState()});
-    syncCode=out.code;localStorage.setItem(KEY_SYNC,syncCode);
-    syncState={busy:false,at:Date.now(),error:''};
-    showToast('Sync is on. Enter this code on your other devices.');
-    refreshReminderCode();
-  }catch(e){showToast('Couldn’t turn on sync: '+e.message,true);}
-  renderPanel();
-}
-async function joinSync(){
-  const input=document.getElementById('joinCode');
-  const code=(input&&input.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^(.{4})(.{4})(.{4})$/,'$1-$2-$3');
-  if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){showToast('Enter the 12-character code from your other device.',true);return;}
-  try{
-    const out=await api('/api/sync',{code,state:progressState()});
-    syncCode=code;localStorage.setItem(KEY_SYNC,syncCode);
-    applyState(mergeStates(progressState(),out.state));
-    syncState={busy:false,at:Date.now(),error:''};
-    showToast('Joined. This device now shares progress with your others.');
-    refreshReminderCode();
-  }catch(e){showToast(e.status===404?'That sync code wasn’t found. Check it and try again.':'Couldn’t join: '+e.message,true);}
-  renderPanel();
 }
 function leaveSync(){
-  if(!confirm('Stop syncing on this device? Progress stays here, but changes won’t be shared any more.'))return;
-  syncCode='';localStorage.removeItem(KEY_SYNC);syncState={busy:false,at:0,error:''};
-  refreshReminderCode();renderPanel();
-}
-function copySyncCode(){
-  (navigator.clipboard?navigator.clipboard.writeText(syncCode):Promise.reject()).then(()=>showToast('Sync code copied.'),()=>showToast('Your code is '+syncCode));
+  if(!confirm('Stop syncing on this device? Progress stays here and in your gist, but changes won’t be shared any more.'))return;
+  gistSync=null;localStorage.removeItem(KEY_SYNC);syncState={busy:false,at:0,error:''};renderPanel();
 }
 
-// Reminders are Web Push notifications. On iPhone they work only in the Home Screen app (iOS 16.4+).
-function pushSupport(){
-  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-  if(ios&&!standalone)return 'install';
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return 'unsupported';
-  if(Notification.permission==='denied')return 'denied';
-  return 'ok';
-}
-function hourLabel(h){const d=new Date(2026,0,1,h);return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});}
-function urlB64ToUint8Array(b64){
-  const pad='='.repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/'));
-  return Uint8Array.from(raw,c=>c.charCodeAt(0));
-}
-async function currentSubscription(){
-  const reg=await navigator.serviceWorker.ready;
-  return reg.pushManager.getSubscription();
-}
-async function saveReminder(hour){
-  const sub=await currentSubscription();
-  if(!sub)throw new Error('No push subscription');
-  await api('/api/push',{action:'subscribe',subscription:sub.toJSON(),hour,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,code:syncCode||null});
-  reminder={hour,endpoint:sub.endpoint};localStorage.setItem(KEY_REMINDER,JSON.stringify(reminder));
-}
-async function enableReminder(){
-  const hour=+document.getElementById('reminderHour').value;
-  // Ask for permission first, straight from the tap: iPhone only shows the prompt from a direct tap.
-  const perm=await Notification.requestPermission();
-  if(perm!=='granted'){reminderMsg={text:'Notifications are blocked. Allow them for this app in Settings, then try again.',error:true};renderPanel();return;}
-  try{
-    const reg=await navigator.serviceWorker.ready;
-    let sub=await reg.pushManager.getSubscription();
-    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8Array(vapidKey)});
-    await saveReminder(hour);
-    reminderMsg={text:`Daily reminder set for ${hourLabel(hour)}.`,error:false};
-  }catch(e){reminderMsg={text:'Couldn’t turn on reminders: '+e.message,error:true};}
-  renderPanel();
-}
-async function changeReminderTime(){
-  const hour=+document.getElementById('reminderHour').value;
-  try{await saveReminder(hour);reminderMsg={text:`Reminder moved to ${hourLabel(hour)}.`,error:false};}
-  catch(e){reminderMsg={text:'Couldn’t change the time: '+e.message,error:true};}
-  renderPanel();
-}
-async function disableReminder(){
-  try{
-    const sub=await currentSubscription();
-    const endpoint=(sub&&sub.endpoint)||(reminder&&reminder.endpoint);
-    if(sub)await sub.unsubscribe();
-    if(endpoint)await api('/api/push',{action:'unsubscribe',endpoint});
-  }catch(e){}
-  reminder=null;localStorage.removeItem(KEY_REMINDER);
-  reminderMsg={text:'Reminders are off on this device.',error:false};renderPanel();
-}
-async function testReminder(){
-  try{await api('/api/push',{action:'test',endpoint:reminder.endpoint});reminderMsg={text:'Test sent. It should arrive in a few seconds.',error:false};}
-  catch(e){reminderMsg={text:e.message,error:true};}
-  renderPanel();
-}
-// Reminders are skipped on days already finished, which needs the current sync code.
-function refreshReminderCode(){if(reminder)saveReminder(reminder.hour).catch(()=>{});}
+// ---- Daily reminder (calendar) ----
+// The deploy builds calendar/nt365-HH00.ics: 365 events, one a day at that time, each with an alert
+// listing the day's readings. Adding one to the phone's calendar gives a reminder with no server.
+const REMINDER_HOURS=Array.from({length:17},(_,i)=>i+5);
+function hourLabel(h){return new Date(2026,0,1,h).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});}
+function reminderHour(){const h=parseInt(localStorage.getItem(KEY_REMINDER),10);return REMINDER_HOURS.includes(h)?h:6;}
+function calendarUrl(h){return new URL(`calendar/nt365-${String(h).padStart(2,'0')}00.ics`,location.href).href;}
+function pickReminderHour(v){localStorage.setItem(KEY_REMINDER,v);renderPanel();}
 
 function renderPanel(){
   const panel=document.getElementById('syncPanel');
-  document.getElementById('syncBtn').classList.toggle('on',!!syncCode||!!reminder);
+  document.getElementById('syncBtn').classList.toggle('on',!!gistSync);
   if(panel.hidden)return;
   const syncEl=document.getElementById('syncSection'),remEl=document.getElementById('reminderSection');
-  if(apiAvailable===null){syncEl.innerHTML='<p>Checking…</p>';remEl.innerHTML='';return;}
-  if(!apiAvailable){
-    syncEl.innerHTML=`<h3>${ic('cloud')} Sync &amp; reminders</h3>
-      <p>These need the app to be served from the Netlify site linked to its GitHub repository, which runs the small sync and reminder service. This copy can’t reach it, so your progress stays on this device. Export CSV is your backup.</p>`;
-    remEl.innerHTML='';return;
-  }
-  if(syncCode){
+  if(gistSync){
     const when=syncState.busy?'Syncing…':syncState.at?'Last synced '+new Date(syncState.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Not synced yet';
     syncEl.innerHTML=`<h3>${ic('cloud')} Sync across devices</h3>
-      <p>Enter this code on your other devices to share progress. Anyone with the code can see and change this progress, so keep it to yourself.</p>
-      <div class="panel-row"><span class="sync-code" id="syncCodeText">${esc(syncCode)}</span>
-        <button class="tb-btn" onclick="copySyncCode()">${ic('copy')} Copy</button></div>
+      <p>On. Progress is saved to a private gist in your GitHub account. To add another device, open the app there and connect with the same token.</p>
       <div class="panel-row">
         <button class="tb-btn" onclick="syncNow()" ${syncState.busy?'disabled':''}>${ic('refresh')} Sync now</button>
         <button class="tb-btn subtle" onclick="leaveSync()">Turn off on this device</button></div>
       <div class="panel-note${syncState.error?' error':''}">${esc(syncState.error||when)}</div>`;
   }else{
     syncEl.innerHTML=`<h3>${ic('cloud')} Sync across devices</h3>
-      <p>Keep your progress the same on your phone, tablet and computer. Turn it on here, then enter the code on each other device.</p>
-      <div class="panel-row"><button class="tb-btn primary" onclick="createSync()">Create sync code</button></div>
-      <div class="panel-row"><input id="joinCode" placeholder="XXXX-XXXX-XXXX" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Sync code from another device"/>
-        <button class="tb-btn" onclick="joinSync()">Join with code</button></div>`;
+      <p>Keep progress the same on your phone, tablet and computer by saving it to a private gist in your GitHub account.</p>
+      <ol class="panel-steps">
+        <li><a href="${TOKEN_URL}" target="_blank" rel="noopener">Create a GitHub token</a> with only the <strong>gist</strong> box ticked. Pick a long expiry, or none.</li>
+        <li>Copy the token, paste it here and tap Connect. Do the same on each device.</li></ol>
+      <div class="panel-row"><input id="ghToken" type="password" placeholder="ghp_…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub token"/>
+        <button class="tb-btn primary" onclick="connectSync()" ${syncState.busy?'disabled':''}>${syncState.busy?'Connecting…':'Connect'}</button></div>
+      <div class="panel-note">The token stays on this device. It can read and change your gists, so don’t share it.</div>`;
   }
-  const support=pushSupport();
-  const hourOpts=sel=>Array.from({length:19},(_,i)=>i+4).map(h=>`<option value="${h}"${h===sel?' selected':''}>${hourLabel(h)}</option>`).join('');
-  let r=`<h3>${ic('bell')} Daily reminder</h3>`;
-  if(support==='install'){
-    r+=`<p>On iPhone, reminders work in the Home Screen app. In Safari tap Share, then <strong>Add to Home Screen</strong>, open NT365 from your Home Screen, and turn reminders on there.</p>`;
-  }else if(support==='unsupported'){
-    r+=`<p>This browser can’t show reminders. On iPhone, use the Home Screen app (iOS 16.4 or later).</p>`;
-  }else if(support==='denied'){
-    r+=`<p>Notifications are blocked for this app. Allow them in your device’s Settings, then come back here.</p>`;
-  }else if(reminder){
-    r+=`<p>You’ll get today’s readings at <strong>${hourLabel(reminder.hour)}</strong> each day${syncCode?', unless you’ve already read them':''}.</p>
-      <div class="panel-row"><select id="reminderHour" aria-label="Reminder time">${hourOpts(reminder.hour)}</select>
-        <button class="tb-btn" onclick="changeReminderTime()">Change time</button></div>
-      <div class="panel-row"><button class="tb-btn" onclick="testReminder()">Send a test</button>
-        <button class="tb-btn subtle" onclick="disableReminder()">Turn off</button></div>`;
-  }else{
-    r+=`<p>Get a notification with the day’s two readings at a time you choose.</p>
-      <div class="panel-row"><select id="reminderHour" aria-label="Reminder time">${hourOpts(6)}</select>
-        <button class="tb-btn primary" onclick="enableReminder()">Turn on reminder</button></div>`;
-  }
-  if(reminderMsg.text)r+=`<div class="panel-note${reminderMsg.error?' error':''}">${esc(reminderMsg.text)}</div>`;
-  remEl.innerHTML=r;
+  const h=reminderHour();
+  remEl.innerHTML=`<h3>${ic('bell')} Daily reminder</h3>
+    <p>Add the plan to your calendar: one event a day with an alert listing that day’s readings.</p>
+    <div class="panel-row"><select id="reminderHour" aria-label="Reminder time" onchange="pickReminderHour(this.value)">
+      ${REMINDER_HOURS.map(x=>`<option value="${x}"${x===h?' selected':''}>${hourLabel(x)}</option>`).join('')}</select>
+      <a class="tb-btn primary" id="calendarLink" href="${calendarUrl(h)}" target="_blank" rel="noopener">${ic('calendar-event')} Add to Calendar</a></div>
+    <div class="panel-note">On iPhone, tap <strong>Add All</strong> and choose a calendar. Tip: first make a calendar called NT365 in the Calendar app. To change the time later, delete that calendar and add the plan again.</div>`;
 }
-async function togglePanel(){
+function togglePanel(){
   const panel=document.getElementById('syncPanel'),btn=document.getElementById('syncBtn');
   panel.hidden=!panel.hidden;btn.setAttribute('aria-expanded',String(!panel.hidden));
   renderPanel();
-  if(!panel.hidden){await checkApi();renderPanel();}
 }
 
 // Init controls
@@ -865,7 +809,7 @@ document.getElementById('importBtn').addEventListener('click',()=>document.getEl
 document.getElementById('importFile').addEventListener('change',e=>{if(e.target.files[0])importCSV(e.target.files[0]);e.target.value='';});
 document.getElementById('syncBtn').addEventListener('click',togglePanel);
 
-// Offline support and reminders. Service workers only run when the app is served over http(s).
+// Offline support. Service workers only run when the app is served over http(s).
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

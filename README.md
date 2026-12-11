@@ -1,12 +1,14 @@
 # NT365 Reading Plan
 
-**New Testament 365-Day Reading Plan**: a single-file HTML app with no build step. It installs as an iPhone home-screen
-app and works offline. Optional Netlify Functions add cross-device sync and a daily reminder.
+**New Testament 365-Day Reading Plan**: a single-file HTML app with no build step, published with GitHub Pages at
+**https://mtaylor-git.github.io/nt365-reading-plan/**. It installs as an iPhone home-screen app and works offline.
+GitHub is the only service it uses: Pages hosts it, an optional private Gist syncs progress between devices, and
+the daily reminder is a calendar file.
 
-- App: `site/index.html` (moved here from `NT365-Reading-Plan.html`; Netlify redirects the old URL to `/`).
-- Home-screen app files: `site/manifest.webmanifest`, `site/sw.js`, `site/icons/`.
-- Sync and reminders: `netlify/functions/` and `netlify/lib/`, which store data in Netlify Blobs.
-- Progress is stored in `localStorage`, and is also synced when a sync code is set up.
+- App: `site/index.html`. Home-screen app files: `site/manifest.webmanifest`, `site/sw.js`, `site/icons/`.
+- `scripts/build-calendars.mjs` builds the reminder calendars (`site/calendar/*.ics`) during each deploy.
+- `.github/workflows/pages.yml` runs the tests on every push and pull request, and deploys `main` to Pages.
+- Progress is stored in `localStorage`, and also in your private gist if sync is on.
 - Standalone project (not part of "The Faithful Leader" notebook).
 
 ## Plan structure
@@ -31,8 +33,8 @@ app and works offline. Optional Netlify Functions add cross-device sync and a da
   - `nt365v1`: days where both readings are done. Still written so older copies of the app keep working,
     and read once on first load to migrate existing progress (a v1 day counts as both readings done).
   - `nt365v1_page`: last page viewed.
-  - `nt365_sync_code`: this device's sync code, if sync is on.
-  - `nt365_reminder`: `{"hour":7,"endpoint":"..."}` when the daily reminder is on.
+  - `nt365_gist_sync`: `{"token":"...","id":"..."}` when sync is on: this device's GitHub token and the gist's id.
+  - `nt365_reminder_hour`: the reminder time last picked (5–21).
 - `PAGE_SIZE` = 14 days per page, grouped into week blocks.
 
 ## Features
@@ -43,24 +45,16 @@ app and works offline. Optional Netlify Functions add cross-device sync and a da
 - **Passage links**: each reading pill and each card's "Read" button opens the passage in Bible Gateway (NIV).
 - **Home-screen app**: manifest, icons, full-screen display with safe-area padding, and a service worker
   that caches the app so it opens with no connection. `?day=N` opens that day (reminders use this link).
-- **Sync & reminders** (only when deployed with the functions; see below):
-  - Sync: "Turn on sync" creates a code like `ABCD-EFGH-JKMN`, and other devices join with "Use a code".
-    Changes sync shortly after each tap, and again when the app is reopened or comes back online.
-  - Daily reminder: a push notification at the hour you choose, listing that day's two readings. It is
-    skipped when both are already done, if sync is on. On iPhone this needs iOS 16.4 or later and the app
-    added to the Home Screen; the panel explains this when it's opened in Safari.
-- Tap the circle to mark both of a day's readings complete. It shows half-filled when only one is done.
-- Open a card and use "Mark read" to complete the Gospel or Epistles reading on its own.
-- Stats row and 3 progress bars: Overall (all 730 readings), Gospels and Epistles (each track's own progress).
-- Search, plus filters for month, status (done/pending) and track (Gospel/Epistles). With a track
-  selected, cards show only that reading, and status, search and the day circle follow that track.
-- Month jump buttons and expandable cards (Context + Leadership Application).
-- Export CSV (backup) and Import CSV (restore), plus toast messages. Export includes Gospel Completed,
-  Other Completed and Completed columns. Import reads columns by header name with a proper CSV parser,
-  and still accepts older exports that only have Completed.
-- On load, it jumps to the page holding the first unchecked day and scrolls that card to
-  center. This overrides the saved page (`nt365v1_page`) when any day is unchecked. If all
-  365 are complete, it opens on the saved page.
+- **Sync across devices**: progress is saved to one secret gist, `nt365-progress.json`, in your GitHub account.
+  Each device connects once with a classic GitHub token that has only the `gist` scope (the panel links to a
+  pre-filled token page). The app finds the existing gist or creates it. Changes sync shortly after each tap,
+  and again when the app is reopened or comes back online. When devices disagree, the newer change to each
+  reading wins. With sync off, the app sends nothing to GitHub.
+- **Daily reminder**: pick a time (5 AM–9 PM) and tap Add to Calendar. That opens `calendar/nt365-HH00.ics`:
+  365 events, one per day at that time, each with an alert listing the day's two readings and a link that
+  opens that day in the app. On iPhone, tap Add All. To change the time, delete those events (easiest if
+  they were added to their own "NT365" calendar) and add the new file. Times are "floating", so the alert
+  follows the phone's local time.
 
 ## Design
 Navy `#1B2A3A` header, gold `#C9A84C` accents, cream `#F7F4EF` background.
@@ -76,41 +70,31 @@ Georgia body, system-ui labels, mobile-first. Tabler icons (MIT) are inlined as 
 4. Icons are inline SVG; there is no CDN dependency.
 
 ## Deploying
-**Static only (Netlify Drop):** drag the `site/` folder onto Netlify Drop. Everything works except sync and
-reminders. The panel says "This copy can’t reach it".
+Every push to `main` runs the tests and publishes `site/` to GitHub Pages (Settings → Pages → Source: GitHub
+Actions). The workflow builds the calendars with the site's address, so their links point to the live app.
+Bump `VERSION` in `site/sw.js` when you want installed copies to drop their old cache.
 
-**With sync and reminders:** connect this GitHub repo to a Netlify site (Site configuration → Build & deploy →
-Link repository). `netlify.toml` sets the publish folder (`site`) and the functions folder; no build command is
-needed. Netlify Blobs needs no setup. The push (VAPID) keys are generated on first use and stored in Blobs.
-- Link the repo to the **same site** you use now. `localStorage` belongs to the site's address, so a new
-  address starts with empty progress. If the address must change, Export CSV first and import it on the new site.
-- `reminders` runs hourly, sends to subscriptions whose chosen hour has arrived in their own time zone, and
-  sends at most once per day. Expired subscriptions are removed.
-- Anyone with a sync code can read and change that progress. Codes are random (12 characters, ~59 bits);
-  don't share one publicly.
-
-API: `POST /api/sync` `{code?, state}` → `{code, state}` (create or merge); `GET /api/push` → `{publicKey}`;
-`POST /api/push` `{action: subscribe|unsubscribe|test, ...}`.
+`localStorage` belongs to the site's address. When moving the app to a new address (as from Netlify to
+GitHub Pages), Export CSV on the old site and Import CSV on the new one, or use "Mark Days 1–N read".
+After that, sync keeps devices in step.
 
 ## Development
-```bash
-npm install
-```
 ```bash
 npm test
 ```
 ```bash
 node tests/e2e.mjs
 ```
-- `npm test`: unit tests for the functions (in-memory Blobs and push sender).
-- `tests/e2e.mjs`: Playwright end-to-end run against a local server calling the real function handlers,
-  with the clock set to Dec 11, 2026.
-- After editing `PLAN`, run `npm run refs` to regenerate `netlify/lib/plan-refs.mjs` (used for reminder text).
-- Bump `VERSION` in `site/sw.js` when you want installed copies to drop their old cache.
+- `npm test`: checks the calendar files (dates, times, text, iCalendar format). No dependencies to install.
+- `tests/e2e.mjs`: Playwright end-to-end run, with the app served from a sub-path like Pages and the
+  GitHub Gist API faked in memory, and the clock set to Dec 11, 2026.
+- `npm run calendars` builds `site/calendar/` locally (ignored by git).
 
 ## Known limitations
-- Without the functions, progress lives only in localStorage on one device; Export CSV is the backup.
-- iPhone reminders need iOS 16.4+ and the home-screen app. Notifications must be allowed for it.
+- The calendar reminder doesn't know what you've read: it alerts every day, even when you're ahead.
+- A sync token is stored in the browser's `localStorage` on each device. Anyone who gets it can read and
+  change your gists, so revoke it on GitHub (Settings → Developer settings → Tokens) if a device is lost.
+- If two devices change the same reading at nearly the same moment, the gist keeps the later save.
 
 ## Possible next steps
 - Private reflection notes per day.

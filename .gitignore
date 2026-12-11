@@ -1,2 +1,3 @@
 node_modules/
-.netlify/
+# Built by scripts/build-calendars.mjs during the Pages deploy.
+site/calendar/
