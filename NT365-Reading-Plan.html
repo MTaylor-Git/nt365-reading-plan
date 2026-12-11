@@ -4,9 +4,10 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>New Testament 365-Day Reading Plan</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css"/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
+/* Inline SVG icons (Tabler, MIT). No CDN, so they work offline. */
+.ti{display:inline-block;width:1em;height:1em;vertical-align:-0.125em;flex-shrink:0;}
 :root{
   --navy:#1B2A3A;--gold:#C9A84C;--gold-light:#F5EDD8;--gold-mid:#E8D5A0;
   --slate:#415A72;--bg:#F7F4EF;--card:#FFFFFF;--border:#E2D8C8;
@@ -20,7 +21,7 @@ body{font-family:Georgia,'Times New Roman',serif;background:var(--bg);color:var(
 .app-header{background:var(--navy);color:#fff;padding:2.5rem 1.5rem 2rem;text-align:center;position:relative;overflow:hidden;}
 .app-header::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(201,168,76,0.15) 0%,transparent 60%);}
 .header-inner{position:relative;z-index:1;}
-.header-icon{font-size:36px;color:var(--gold);display:block;margin-bottom:10px;}
+.header-icon{font-size:36px;color:var(--gold);display:block;margin:0 auto 10px;}
 .header-title{font-size:26px;font-weight:700;letter-spacing:0.01em;margin-bottom:5px;}
 .header-sub{font-size:12px;color:rgba(255,255,255,0.6);font-family:system-ui,sans-serif;letter-spacing:0.05em;}
 .header-rule{width:60px;height:2px;background:var(--gold);margin:14px auto 0;border-radius:99px;}
@@ -79,6 +80,11 @@ body{font-family:Georgia,'Times New Roman',serif;background:var(--bg);color:var(
 .verse-count{font-size:10px;color:var(--muted);font-family:system-ui,sans-serif;white-space:nowrap;}
 .complete-btn{width:24px;height:24px;border-radius:50%;border:2px solid var(--border);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;color:#3A7A3A;flex-shrink:0;transition:all 0.15s;}
 .complete-btn.done{background:#E8F4E0;border-color:#5A8A3C;}
+.complete-btn.partial{border-color:var(--gold);background:linear-gradient(90deg,var(--gold-mid) 50%,transparent 50%);}
+.pill-check{margin-left:auto;font-size:13px;flex-shrink:0;align-self:center;}
+.track-btn{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:5px 10px;border-radius:99px;border:1px solid var(--border);background:#fff;color:var(--muted);cursor:pointer;font-family:system-ui,sans-serif;flex-shrink:0;white-space:nowrap;}
+.track-btn.done{background:#E8F4E0;border-color:#5A8A3C;color:#3A7A3A;}
+.readings-grid.single{grid-template-columns:1fr;}
 .expand-btn{width:24px;height:24px;border-radius:50%;border:1px solid var(--border);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);flex-shrink:0;transition:all 0.15s;margin-left:2px;}
 .expand-btn:hover{background:var(--gold-light);border-color:var(--gold);}
 
@@ -108,7 +114,7 @@ body{font-family:Georgia,'Times New Roman',serif;background:var(--bg);color:var(
 
 /* NO RESULTS */
 .no-results{text-align:center;padding:4rem 1.5rem;color:var(--muted);font-size:14px;font-family:system-ui,sans-serif;}
-.no-results i{font-size:32px;display:block;margin-bottom:10px;opacity:0.4;}
+.no-results .ti{font-size:32px;display:block;margin:0 auto 10px;opacity:0.4;}
 
 /* PAGINATION */
 .pagination{display:flex;justify-content:center;align-items:center;gap:6px;padding:1.5rem;border-top:1px solid var(--border);flex-wrap:wrap;}
@@ -203,16 +209,53 @@ const PLAN=[{"d":1,"dt":"Jul 1","gr":"Matthew 1:1–8","gv":8,"gc":"The genealog
 const START=new Date(2026,6,1);
 PLAN.forEach((e,i)=>{const d=new Date(START);d.setDate(d.getDate()+i);e.date=d;e.month=d.getMonth();});
 
-let completed=new Set();
-try{completed=new Set(JSON.parse(localStorage.getItem('nt365v1')||'[]'));}catch(e){}
-function save(){try{localStorage.setItem('nt365v1',JSON.stringify([...completed]));localStorage.setItem('nt365v1_page',page);}catch(e){}}
-
-let expanded=new Set(),page=parseInt(localStorage.getItem('nt365v1_page')||'1')||1,activeMonth=null,searchVal='',statusVal='',trackVal='';
-
-function isGospel(ref){
-  const b=ref.split(' ')[0];
-  return GOSPEL_BOOKS.has(b);
+// ---- Icons: inline Tabler SVG paths (MIT licence), so icons render offline ----
+const ICONS={
+  'book-2':'<path d="M19 4v16h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12z"/><path d="M19 16h-12a2 2 0 0 0 -2 2"/><path d="M9 8h6"/>',
+  'download':'<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/>',
+  'upload':'<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/>',
+  'search-off':'<path d="M5.039 5.062a7 7 0 0 0 9.91 9.89m1.584 -2.434a7 7 0 0 0 -9.038 -9.057"/><path d="M3 3l18 18"/>',
+  'check':'<path d="M5 12l5 5l10 -10"/>',
+  'chevron-up':'<path d="M6 15l6 -6l6 6"/>',
+  'chevron-down':'<path d="M6 9l6 6l6 -6"/>',
+  'chevron-left':'<path d="M15 6l-6 6l6 6"/>',
+  'chevron-right':'<path d="M9 6l6 6l-6 6"/>'
+};
+function ic(name,cls){
+  return `<svg class="ti${cls?' '+cls:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||''}</svg>`;
 }
+// Swap the static <i class="ti ti-NAME"> placeholders in the page markup for inline SVGs.
+document.querySelectorAll('i.ti').forEach(el=>{
+  const nameCls=[...el.classList].find(c=>c.startsWith('ti-'));
+  const extra=[...el.classList].filter(c=>c!=='ti'&&c!==nameCls).join(' ');
+  el.outerHTML=ic(nameCls?nameCls.slice(3):'',extra);
+});
+
+// ---- Progress storage ----
+// nt365v2: {"g":[days],"o":[days]} holds each track's completion separately.
+// nt365v1: days where BOTH readings are done. Still written so older copies of the app keep working,
+//          and read once to migrate existing progress (a v1 day counts as both readings done).
+const KEY_V1='nt365v1',KEY_V2='nt365v2',KEY_PAGE='nt365v1_page';
+let doneG=new Set(),doneO=new Set();
+(function loadProgress(){
+  try{
+    const v2=localStorage.getItem(KEY_V2);
+    if(v2){const o=JSON.parse(v2);doneG=new Set(o.g||[]);doneO=new Set(o.o||[]);return;}
+    const v1=JSON.parse(localStorage.getItem(KEY_V1)||'[]');
+    doneG=new Set(v1);doneO=new Set(v1);
+  }catch(e){}
+})();
+function isDayDone(d){return doneG.has(d)&&doneO.has(d);}
+function fullDays(){return PLAN.filter(e=>isDayDone(e.d)).map(e=>e.d);}
+function save(){
+  try{
+    localStorage.setItem(KEY_V2,JSON.stringify({g:[...doneG].sort((a,b)=>a-b),o:[...doneO].sort((a,b)=>a-b)}));
+    localStorage.setItem(KEY_V1,JSON.stringify(fullDays()));
+    localStorage.setItem(KEY_PAGE,page);
+  }catch(e){}
+}
+
+let expanded=new Set(),page=parseInt(localStorage.getItem(KEY_PAGE)||'1')||1,activeMonth=null,searchVal='',statusVal='',trackVal='';
 
 function bookLabel(ref,gospel){
   if(gospel){
@@ -230,32 +273,42 @@ function bookLabel(ref,gospel){
   return name.length>8?name.slice(0,7)+'.':name;
 }
 
+// "Done" for filtering: with a track filter it means that track's reading; otherwise both readings.
+function statusDone(e){
+  if(trackVal==='gospel')return doneG.has(e.d);
+  if(trackVal==='other')return doneO.has(e.d);
+  return isDayDone(e.d);
+}
+
 function getFiltered(){
   return PLAN.filter(e=>{
     if(activeMonth!==null&&e.month!==activeMonth)return false;
-    if(statusVal==='done'&&!completed.has(e.d))return false;
-    if(statusVal==='pending'&&completed.has(e.d))return false;
-    if(trackVal==='gospel'&&!isGospel(e.gr))return false;
-    if(trackVal==='other'&&isGospel(e.or))return false;
+    if(statusVal==='done'&&!statusDone(e))return false;
+    if(statusVal==='pending'&&statusDone(e))return false;
     if(searchVal){
       const q=searchVal.toLowerCase();
-      if(![e.gr,e.or,e.gc||'',e.oc||'',e.ga||'',e.oa||''].some(r=>r.toLowerCase().includes(q)))return false;
+      const fields=trackVal==='gospel'?[e.gr,e.gc,e.ga]:trackVal==='other'?[e.or,e.oc,e.oa]:[e.gr,e.or,e.gc,e.oc,e.ga,e.oa];
+      if(!fields.some(r=>(r||'').toLowerCase().includes(q)))return false;
     }
     return true;
   });
 }
 
 function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function pct(n,of){return Math.round(n/of*100);}
 
 function renderStats(){
-  const done=completed.size,pct=Math.round(done/365*100);
+  const days=fullDays().length;
+  const overall=pct(doneG.size+doneO.size,730),g=pct(doneG.size,365),o=pct(doneO.size,365);
   document.getElementById('statsRow').innerHTML=`
     <div class="stat-card"><div class="stat-num">365</div><div class="stat-label">Total Days</div></div>
-    <div class="stat-card"><div class="stat-num">${done}</div><div class="stat-label">Completed</div></div>
-    <div class="stat-card"><div class="stat-num">${365-done}</div><div class="stat-label">Remaining</div></div>
-    <div class="stat-card"><div class="stat-num">${pct}%</div><div class="stat-label">Progress</div></div>`;
-  ['pO','pG','pE'].forEach(id=>document.getElementById(id).style.width=pct+'%');
-  ['pOp','pGp','pEp'].forEach(id=>document.getElementById(id).textContent=pct+'%');
+    <div class="stat-card"><div class="stat-num">${days}</div><div class="stat-label">Completed</div></div>
+    <div class="stat-card"><div class="stat-num">${365-days}</div><div class="stat-label">Remaining</div></div>
+    <div class="stat-card"><div class="stat-num">${overall}%</div><div class="stat-label">Progress</div></div>`;
+  [['pO',overall],['pG',g],['pE',o]].forEach(([id,v])=>{
+    document.getElementById(id).style.width=v+'%';
+    document.getElementById(id+'p').textContent=v+'%';
+  });
 }
 
 function renderMonthJump(){
@@ -264,15 +317,31 @@ function renderMonthJump(){
   document.getElementById('monthJump').innerHTML=h;
 }
 
+function trackSection(e,track,label){
+  const g=track==='g';
+  const ref=g?e.gr:e.or,v=g?e.gv:e.ov,c=g?e.gc:e.oc,a=g?e.ga:e.oa,done=(g?doneG:doneO).has(e.d);
+  return `
+    <div class="detail-section">
+      <div class="detail-track">
+        <span class="track-badge ${g?'badge-gospel':'badge-other'}">${esc(label)}</span>
+        <div class="track-ref-wrap"><span class="track-ref">${esc(ref)}</span><span class="track-verses">${v} verses</span></div>
+        <button class="track-btn${done?' done':''}" onclick="toggleTrack(${e.d},'${track}',event)">${done?ic('check')+' Read':'Mark read'}</button>
+      </div>
+      <div class="detail-block"><div class="detail-label">Context</div><div class="detail-text">${esc(c)}</div></div>
+      <div class="detail-block"><div class="detail-label">Leadership Application</div><div class="detail-app">${esc(a)}</div></div>
+    </div>`;
+}
+
 function render(){
   renderStats();renderMonthJump();
   const filtered=getFiltered();
   const tot=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));
   if(page>tot)page=tot;
   const items=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
+  const showG=trackVal!=='other',showO=trackVal!=='gospel';
 
   if(!items.length){
-    document.getElementById('listContainer').innerHTML=`<div class="no-results"><i class="ti ti-search-off"></i>No readings match your filters.</div>`;
+    document.getElementById('listContainer').innerHTML=`<div class="no-results">${ic('search-off')}No readings match your filters.</div>`;
   } else {
     let html='',lastWk=null;
     items.forEach(e=>{
@@ -282,38 +351,25 @@ function render(){
         html+=`<div class="week-group"><div class="week-label">Week ${wk} &nbsp;&middot;&nbsp; Days ${(wk-1)*7+1}&ndash;${Math.min(wk*7,365)}</div>`;
         lastWk=wk;
       }
-      const isDone=completed.has(e.d),isExp=expanded.has(e.d);
+      const gDone=doneG.has(e.d),oDone=doneO.has(e.d);
+      const isDone=gDone&&oDone,isPartial=!isDone&&(gDone||oDone),isExp=expanded.has(e.d);
       const gLabel=bookLabel(e.gr,true),oLabel=bookLabel(e.or,false);
+      const verses=(showG?e.gv:0)+(showO?e.ov:0);
+      const circleTitle=isDone?'Mark both readings unread':isPartial?'1 of 2 readings done. Tap to mark both read':'Mark both readings read';
       html+=`
 <div class="day-card${isDone?' completed':''}${isExp?' expanded':''}" id="card-${e.d}">
   <div class="card-top" onclick="toggleExpand(${e.d},event)">
     <span class="day-num${isDone?' done':''}">Day ${e.d}</span>
     <span class="day-date">${e.dt}</span>
-    <span class="verse-count">${e.gv+e.ov}v</span>
-    <button class="complete-btn${isDone?' done':''}" onclick="toggleComplete(${e.d},event)" title="${isDone?'Mark incomplete':'Mark complete'}">${isDone?'<i class="ti ti-check"></i>':''}</button>
-    <button class="expand-btn" onclick="toggleExpand(${e.d},event)"><i class="ti ti-chevron-${isExp?'up':'down'}"></i></button>
+    <span class="verse-count">${verses}v</span>
+    <button class="complete-btn${isDone?' done':''}${isPartial?' partial':''}" onclick="toggleComplete(${e.d},event)" title="${circleTitle}" aria-label="${circleTitle}">${isDone?ic('check'):''}</button>
+    <button class="expand-btn" onclick="toggleExpand(${e.d},event)" aria-label="Show notes">${ic(isExp?'chevron-up':'chevron-down')}</button>
   </div>
-  <div class="readings-grid" onclick="toggleExpand(${e.d},event)">
-    <div class="reading-pill pill-gospel"><span class="pill-label">${esc(gLabel)}</span><span>${esc(e.gr)}</span></div>
-    <div class="reading-pill pill-other"><span class="pill-label">${esc(oLabel)}</span><span>${esc(e.or)}</span></div>
+  <div class="readings-grid${showG&&showO?'':' single'}" onclick="toggleExpand(${e.d},event)">
+    ${showG?`<div class="reading-pill pill-gospel"><span class="pill-label">${esc(gLabel)}</span><span>${esc(e.gr)}</span>${gDone?`<span class="pill-check" title="Read">${ic('check')}</span>`:''}</div>`:''}
+    ${showO?`<div class="reading-pill pill-other"><span class="pill-label">${esc(oLabel)}</span><span>${esc(e.or)}</span>${oDone?`<span class="pill-check" title="Read">${ic('check')}</span>`:''}</div>`:''}
   </div>
-  <div class="card-detail${isExp?' open':''}">
-    <div class="detail-section">
-      <div class="detail-track">
-        <span class="track-badge badge-gospel">${esc(gLabel)}</span>
-        <div class="track-ref-wrap"><span class="track-ref">${esc(e.gr)}</span><span class="track-verses">${e.gv} verses</span></div>
-      </div>
-      <div class="detail-block"><div class="detail-label">Context</div><div class="detail-text">${esc(e.gc)}</div></div>
-      <div class="detail-block"><div class="detail-label">Leadership Application</div><div class="detail-app">${esc(e.ga)}</div></div>
-    </div>
-    <div class="detail-section">
-      <div class="detail-track">
-        <span class="track-badge badge-other">${esc(oLabel)}</span>
-        <div class="track-ref-wrap"><span class="track-ref">${esc(e.or)}</span><span class="track-verses">${e.ov} verses</span></div>
-      </div>
-      <div class="detail-block"><div class="detail-label">Context</div><div class="detail-text">${esc(e.oc)}</div></div>
-      <div class="detail-block"><div class="detail-label">Leadership Application</div><div class="detail-app">${esc(e.oa)}</div></div>
-    </div>
+  <div class="card-detail${isExp?' open':''}">${showG?trackSection(e,'g',gLabel):''}${showO?trackSection(e,'o',oLabel):''}
   </div>
 </div>`;
     });
@@ -321,20 +377,32 @@ function render(){
     document.getElementById('listContainer').innerHTML=html;
   }
 
-  const tot2=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));
-  let pg=`<button onclick="go(${page-1})" ${page===1?'disabled':''}><i class="ti ti-chevron-left"></i></button>`;
-  const s2=Math.max(1,page-2),e2=Math.min(tot2,page+2);
+  let pg=`<button onclick="go(${page-1})" ${page===1?'disabled':''} aria-label="Previous page">${ic('chevron-left')}</button>`;
+  const s2=Math.max(1,page-2),e2=Math.min(tot,page+2);
   if(s2>1){pg+=`<button onclick="go(1)">1</button>`;if(s2>2)pg+=`<span class="page-info">…</span>`;}
   for(let p=s2;p<=e2;p++)pg+=`<button class="${p===page?'active':''}" onclick="go(${p})">${p}</button>`;
-  if(e2<tot2){if(e2<tot2-1)pg+=`<span class="page-info">…</span>`;pg+=`<button onclick="go(${tot2})">${tot2}</button>`;}
-  pg+=`<button onclick="go(${page+1})" ${page===tot2?'disabled':''}><i class="ti ti-chevron-right"></i></button>`;
-  pg+=`<span class="page-info">${filtered.length} days · page ${page}/${tot2}</span>`;
+  if(e2<tot){if(e2<tot-1)pg+=`<span class="page-info">…</span>`;pg+=`<button onclick="go(${tot})">${tot}</button>`;}
+  pg+=`<button onclick="go(${page+1})" ${page===tot?'disabled':''} aria-label="Next page">${ic('chevron-right')}</button>`;
+  pg+=`<span class="page-info">${filtered.length} days · page ${page}/${tot}</span>`;
   document.getElementById('paginationRow').innerHTML=pg;
 }
 
-function go(p){const t=Math.max(1,Math.ceil(getFiltered().length/PAGE_SIZE));page=Math.max(1,Math.min(p,t));try{localStorage.setItem('nt365v1_page',page);}catch(e){}render();window.scrollTo({top:0,behavior:'smooth'});}
-function setMonth(m){activeMonth=m;page=1;render();}
-function toggleComplete(d,ev){ev.stopPropagation();if(completed.has(d))completed.delete(d);else completed.add(d);save();render();}
+function go(p){const t=Math.max(1,Math.ceil(getFiltered().length/PAGE_SIZE));page=Math.max(1,Math.min(p,t));try{localStorage.setItem(KEY_PAGE,page);}catch(e){}render();window.scrollTo({top:0,behavior:'smooth'});}
+function setMonth(m){activeMonth=m;page=1;document.getElementById('monthFilter').value=m===null?'':m;render();}
+// The day circle marks both readings. With a track filter on, it marks only that track's reading.
+function toggleComplete(d,ev){
+  ev.stopPropagation();
+  if(trackVal==='gospel')return toggleTrack(d,'g',ev);
+  if(trackVal==='other')return toggleTrack(d,'o',ev);
+  if(isDayDone(d)){doneG.delete(d);doneO.delete(d);}else{doneG.add(d);doneO.add(d);}
+  save();render();
+}
+function toggleTrack(d,track,ev){
+  ev.stopPropagation();
+  const s=track==='g'?doneG:doneO;
+  if(s.has(d))s.delete(d);else s.add(d);
+  save();render();
+}
 function toggleExpand(d,ev){ev.stopPropagation();if(expanded.has(d))expanded.delete(d);else expanded.add(d);render();}
 
 function showToast(msg,isError){
@@ -349,30 +417,59 @@ function showToast(msg,isError){
 }
 
 function exportCSV(){
-  const rows=[['Day','Date','Gospel Reading','Gospel Verses','Context','Leadership Application','Other Reading','Other Verses','Context','Leadership Application','Completed']];
-  PLAN.forEach(e=>rows.push([e.d,e.dt,e.gr,e.gv,e.gc,e.ga,e.or,e.ov,e.oc,e.oa,completed.has(e.d)?'Yes':'No']));
-  const csv=rows.map(r=>r.map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
-  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([csv],{type:'text/csv'})),download:'nt365-reading-plan.csv'});
-  a.click();URL.revokeObjectURL(a.href);
+  const rows=[['Day','Date','Gospel Reading','Gospel Verses','Context','Leadership Application','Other Reading','Other Verses','Context','Leadership Application','Gospel Completed','Other Completed','Completed']];
+  PLAN.forEach(e=>rows.push([e.d,e.dt,e.gr,e.gv,e.gc,e.ga,e.or,e.ov,e.oc,e.oa,doneG.has(e.d)?'Yes':'No',doneO.has(e.d)?'Yes':'No',isDayDone(e.d)?'Yes':'No']));
+  const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'})),download:'nt365-reading-plan.csv'});
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   showToast('Progress exported successfully.');
+}
+
+// RFC 4180 CSV parser: quoted fields, doubled quotes, commas and line breaks inside quotes, CRLF or LF.
+function parseCSV(text){
+  text=text.replace(/^﻿/,'');
+  const rows=[];let row=[],field='',inQ=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(inQ){
+      if(ch==='"'){if(text[i+1]==='"'){field+='"';i++;}else inQ=false;}
+      else field+=ch;
+    }else if(ch==='"')inQ=true;
+    else if(ch===','){row.push(field);field='';}
+    else if(ch==='\n'||ch==='\r'){
+      if(ch==='\r'&&text[i+1]==='\n')i++;
+      row.push(field);rows.push(row);row=[];field='';
+    }else field+=ch;
+  }
+  if(field!==''||row.length){row.push(field);rows.push(row);}
+  return rows.filter(r=>r.some(c=>c.trim()!==''));
 }
 
 function importCSV(file){
   const reader=new FileReader();
   reader.onload=function(ev){
     try{
-      const lines=ev.target.result.split('\n').filter(l=>l.trim());
-      const newDone=new Set();
-      for(let i=1;i<lines.length;i++){
-        const cols=lines[i].split(',');
-        const day=parseInt(cols[0].replace(/"/g,'').trim());
-        const done=cols[cols.length-1].replace(/"/g,'').trim().toLowerCase();
-        if(done==='yes'&&day>=1&&day<=365)newDone.add(day);
-      }
-      if(newDone.size===0&&!confirm('No completed days found in this file. Continue and reset progress?'))return;
-      completed=newDone;save();render();
-      showToast(`Restored ${newDone.size} completed day${newDone.size!==1?'s':''}.`);
-    }catch(err){showToast('Could not read file. Please use a valid NT 365 CSV export.',true);}
+      const rows=parseCSV(ev.target.result);
+      if(rows.length<2)throw new Error('empty');
+      const head=rows[0].map(h=>h.trim().toLowerCase());
+      const col=name=>head.indexOf(name);
+      const cDay=col('day'),cAll=col('completed'),cG=col('gospel completed'),cO=col('other completed');
+      if(cDay<0||(cAll<0&&(cG<0||cO<0)))throw new Error('missing columns');
+      const yes=(r,c)=>c>=0&&(r[c]||'').trim().toLowerCase()==='yes';
+      const newG=new Set(),newO=new Set();
+      rows.slice(1).forEach(r=>{
+        const day=parseInt((r[cDay]||'').trim(),10);
+        if(!(day>=1&&day<=365))return;
+        // Newer exports carry per-track columns; older ones only "Completed" (both readings).
+        const g=cG>=0?yes(r,cG):yes(r,cAll),o=cO>=0?yes(r,cO):yes(r,cAll);
+        if(g)newG.add(day);
+        if(o)newO.add(day);
+      });
+      if(newG.size+newO.size===0&&!confirm('No completed readings found in this file. Continue and reset progress?'))return;
+      doneG=newG;doneO=newO;save();render();
+      const days=fullDays().length;
+      showToast(`Restored ${days} completed day${days!==1?'s':''} (${newG.size} Gospel, ${newO.size} Epistles readings).`);
+    }catch(err){showToast('Could not read file. Please use a CSV exported from this app.',true);}
   };
   reader.readAsText(file);
 }
@@ -388,21 +485,19 @@ document.getElementById('dlBtn').addEventListener('click',exportCSV);
 document.getElementById('importBtn').addEventListener('click',()=>document.getElementById('importFile').click());
 document.getElementById('importFile').addEventListener('change',e=>{if(e.target.files[0])importCSV(e.target.files[0]);e.target.value='';});
 
-// On load: jump to page containing first uncompleted day
+// On load: jump to the page holding the first day that isn't fully read, and scroll it into view.
 (function(){
-  const firstUndone = PLAN.find(e => !completed.has(e.d));
+  const firstUndone=PLAN.find(e=>!isDayDone(e.d));
   if(firstUndone){
-    const idx = PLAN.indexOf(firstUndone); // 0-based position in full plan
-    page = Math.ceil((idx + 1) / PAGE_SIZE);
-    try{localStorage.setItem('nt365v1_page', page);}catch(e){}
+    page=Math.ceil((PLAN.indexOf(firstUndone)+1)/PAGE_SIZE);
+    try{localStorage.setItem(KEY_PAGE,page);}catch(e){}
   }
   render();
-  // After render, scroll to the first uncompleted card
   if(firstUndone){
     setTimeout(()=>{
-      const el = document.getElementById('card-' + firstUndone.d);
-      if(el) el.scrollIntoView({behavior:'smooth', block:'center'});
-    }, 80);
+      const el=document.getElementById('card-'+firstUndone.d);
+      if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
+    },80);
   }
 })();
 </script>
